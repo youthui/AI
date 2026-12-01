@@ -8,7 +8,7 @@ part = "assembly";   // "female" | "male" | "assembly" | "section"
 
 // ---- overall ----
 D      = 10;     // outer diameter
-L      = 20;     // assembled length
+roof   = 1.5;    // male top wall above the arm cavity
 // ---- magnets (disc) ----
 mag_d  = 4;  mag_h = 1;  mag_clr = 0.1;
 // ---- key-ring eyes (separate tabs on both ends) ----
@@ -48,6 +48,7 @@ z_hook0 = z_lip0 - hook_h;
 z_btn0  = z_ftop + btn_gap;
 z_btn1  = z_btn0 + btn_h;
 z_cav1  = z_btn1 + slot;
+L       = z_cav1 + roof;             // assembled body length (derived)
 
 // eye tab extending from the body end at z0, direction d (+1 up / -1 down)
 module eye(z0,d){
@@ -139,7 +140,7 @@ Lb = (z_btn0+z_btn1)/2 - z_root;          // root -> button centre
 need_hook = hook_p + clr;                 // hook travel to clear lip
 ratio = Lh*Lh*(3*Lb-Lh)/(2*Lb*Lb*Lb);
 need_btn = need_hook/ratio;
-echo(str("total length=",L+2*eye_len));
+echo(str("body length=",L," total length=",L+2*eye_len));
 echo(str("hook engagement=",r_hook-r_lip," hook travel=",need_hook,
          " button travel=",need_btn," arm room=",r_in,
          " strain@root~",1.5*arm_t*need_btn/(Lb*Lb)*100,"%"));
