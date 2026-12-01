@@ -1,122 +1,130 @@
-// Magnetic push-button quick release (key fob size)
-// Units: mm.  part = "female" | "male" | "assembly" | "section"
-part = "assembly";
+// Magnetic push-button quick release v2 (key fob size)
+// Buttons are flush with the outer surface, OUTSIDE the socket.
+// Mechanism: arm rooted at male tip -> hook catches female mouth lip
+//            -> arm continues out of the socket as a button.
+//            Press both buttons -> hooks move inward -> clear lip -> pull out.
+// Units: mm. Modelled in assembled coordinates (female base at z=0).
+part = "assembly";   // "female" | "male" | "assembly" | "section"
 
-// ---- Main size ----
-D        = 10;    // outer diameter
-L_body   = 20;    // assembled body length (excl. eyes)
-L_female = 11;    // female (socket) length
+// ---- overall ----
+D      = 10;     // outer diameter
+L      = 20;     // assembled length
+// ---- magnets (disc) ----
+mag_d  = 4;  mag_h = 1;  mag_clr = 0.1;
+// ---- ring holes ----
+ring_d = 2.0;
+// ---- latch ----
+r_lip   = 3.4;   // female mouth lip inner radius
+lip_h   = 1.0;   // lip axial thickness
+clr     = 0.1;   // radial clearance
+hook_p  = 0.5;   // hook protrusion beyond plug surface
+hook_h  = 1.5;
+arm_t   = 0.8;   // arm thickness (flex part)
+arm_w   = 3.0;
+slot    = 0.5;
+cap_h   = 1.2;   // male tip cap (holds magnet)
+// ---- buttons ----
+btn_gap = 0.3;   // gap between female top and button
+btn_h   = 2.8;   // button axial length
+btn_proud = 0.2; // button stands proud of the surface
 
-// ---- Magnets (disc) ----
-mag_d    = 4;     // magnet diameter
-mag_h    = 2;     // magnet thickness
-mag_clr  = 0.1;   // pocket clearance (diameter)
+$fn = 96; e = 0.01;
 
-// ---- Fit ----
-wall     = 1.3;   // female wall
-clr      = 0.1;   // radial clearance plug/bore
-base_f   = 3;     // female floor thickness
+R       = D/2;
+r_plug  = r_lip - clr;                 // plug passes the lip
+r_hook  = r_plug + hook_p;
+r_bore  = r_hook + clr;
+r_in    = r_plug - arm_t;              // arm inner face
+z_hole_f = 1.5;
+z_bore0 = z_hole_f + ring_d/2 + 0.4 + mag_h;   // bore floor
+z_ftop  = 10.5;                         // female top
+z_lip0  = z_ftop - lip_h;
+z_tip   = z_bore0 + 0.1;                // male tip
+z_root  = z_tip + cap_h;                // arm root
+z_hook0 = z_lip0 - hook_h;
+z_btn0  = z_ftop + btn_gap;
+z_btn1  = z_btn0 + btn_h;
+z_cav1  = z_btn1 + slot;
+z_hole_m = L - 1.5;
 
-// ---- Latch tongue (on male) ----
-tube_wall = 0.8;  // = tongue thickness
-tongue_w  = 3.0;
-slot      = 0.5;  // U-slot width
-cap_h     = 2.4;  // tip cap holding magnet
-hook_h    = 1.6;  // hook axial height
-hook_out  = 0.7;  // hook protrusion beyond plug surface
-win_clr   = 0.2;  // window clearance
-
-// ---- Key-ring eyes ----
-eye_len  = 4;
-eye_t    = 2.6;
-eye_hole = 2.2;
-
-$fn = 96;
-e = 0.01;
-
-// derived
-R      = D/2;
-r_bore = R - wall;
-r_plug = r_bore - clr;
-bore_d = L_female - base_f;          // bore depth
-tube_l = bore_d - 0.2;               // plug length (0.2 gap at magnets)
-L_male = L_body - L_female;
-tip    = tube_l - cap_h - slot;      // tongue free end (male coords)
-hook_z0 = tip - hook_h;              // latch face (male coords)
-
-module eye(){
-  difference(){
-    hull(){
-      translate([-eye_t/2,-R*0.6,0]) cube([eye_t,R*1.2,e]);
-      translate([0,0,-eye_len+eye_hole/2+0.8]) rotate([0,90,0]) cylinder(d=eye_hole+2.4,h=eye_t,center=true);
-    }
-    translate([0,0,-eye_len+eye_hole/2+0.8]) rotate([0,90,0]) cylinder(d=eye_hole,h=eye_t+1,center=true);
-  }
-}
+module ring_hole(z){ translate([0,0,z]) rotate([90,0,0]) cylinder(d=ring_d,h=D+2,center=true); }
 
 module female(){
-  // window position in female coords (male is inverted)
-  wz1 = L_female - hook_z0;                 // top edge = latch face
-  wz0 = L_female - tip - win_clr;
   difference(){
-    union(){ cylinder(r=R,h=L_female); eye(); }
-    translate([0,0,base_f]) cylinder(r=r_bore,h=bore_d+e);
-    translate([0,0,base_f-mag_h-0.05]) cylinder(d=mag_d+mag_clr,h=mag_h+0.1);
-    // lead-in chamfer
-    translate([0,0,L_female-0.6]) cylinder(r1=r_bore,r2=r_bore+0.6,h=0.6+e);
-    // button windows (+X / -X)
-    for(s=[1,-1]) translate([s*(R-wall/2-0.5),0,(wz0+wz1)/2])
-      cube([wall+1.2, tongue_w+2*win_clr, wz1-wz0], center=true);
+    cylinder(r=R,h=z_ftop);
+    ring_hole(z_hole_f);
+    translate([0,0,z_bore0-mag_h]) cylinder(d=mag_d+mag_clr,h=mag_h+e);
+    translate([0,0,z_bore0]) cylinder(r=r_bore,h=z_lip0-z_bore0);
+    translate([0,0,z_lip0-e]) cylinder(r=r_lip,h=lip_h+1);
+    translate([0,0,z_ftop-0.4]) cylinder(r1=r_lip,r2=r_lip+0.4,h=0.4+e);   // entry chamfer
   }
 }
 
-module tongue_cut(s){
-  // U-slot freeing a tongue on side s (+1/-1)
-  difference(){
-    translate([s>0?0:-r_plug-1,-(tongue_w/2+slot),-e]) cube([r_plug+1, tongue_w+2*slot, tip+slot+e]);
-    translate([s>0?0:-r_plug-1,-tongue_w/2,-1]) cube([r_plug+1, tongue_w, tip+1]);
-  }
+module side(s){ // half-space selector for +X / -X
+  translate([s>0?0:-20,-20,-1]) cube([20,40,40]);
 }
 
-module hook(s){
-  // flat latch face at hook_z0, ramp toward tip for insertion
+module arm(s){
   intersection(){
-    translate([s>0?0:-r_plug-hook_out-1,-tongue_w/2,hook_z0]) cube([r_plug+hook_out+1,tongue_w,hook_h]);
-    translate([0,0,hook_z0]) cylinder(r1=r_plug+hook_out, r2=r_plug+0.05, h=hook_h);
+    side(s);
+    union(){
+      // flex part
+      difference(){
+        intersection(){ translate([0,0,z_root-e]) cylinder(r=r_plug,h=z_btn0-z_root+e);
+                        translate([-20,-arm_w/2,0]) cube([40,arm_w,40]); }
+        cylinder(r=r_in,h=40);
+      }
+      // hook: flat face up (against lip), ramp down (insertion)
+      intersection(){
+        translate([-20,-arm_w/2,z_hook0]) cube([40,arm_w,hook_h]);
+        difference(){ translate([0,0,z_hook0]) cylinder(r1=r_plug,r2=r_hook,h=hook_h);
+                      cylinder(r=r_in,h=40); }
+      }
+      // button (outside the socket)
+      intersection(){
+        translate([-20,-arm_w/2,z_btn0]) cube([40,arm_w,btn_h]);
+        difference(){ translate([0,0,z_btn0]) cylinder(r=R+btn_proud,h=btn_h);
+                      cylinder(r=r_in,h=40); }
+      }
+    }
   }
 }
 
 module male(){
-  difference(){
-    union(){
-      translate([0,0,-L_male]) cylinder(r=R,h=L_male);
-      translate([0,0,-L_male]) rotate([180,0,0]) eye();
-      cylinder(r=r_plug,h=tube_l);
-      for(s=[1,-1]) hook(s);
+  union(){
+    difference(){
+      union(){
+        translate([0,0,z_ftop]) cylinder(r=R,h=L-z_ftop);   // body
+        translate([0,0,z_tip])  cylinder(r=r_plug,h=z_ftop-z_tip+e); // plug
+      }
+      // inner cavity for arm travel
+      translate([0,0,z_root]) cylinder(r=r_in,h=z_cav1-z_root);
+      // slots freeing the arms (through plug and body)
+      translate([-20,-(arm_w/2+slot),z_root]) cube([40,arm_w+2*slot,z_cav1-z_root]);
+      // magnet pocket
+      translate([0,0,z_tip-e]) cylinder(d=mag_d+mag_clr,h=mag_h+e);
+      // tip chamfer
+      translate([0,0,z_tip-e]) difference(){ cylinder(r=r_plug+1,h=0.4); cylinder(r1=r_plug-0.4,r2=r_plug,h=0.4); }
+      ring_hole(z_hole_m);
     }
-    // hollow so tongues can flex inward (extends 1 mm into body)
-    translate([0,0,-1]) cylinder(r=r_plug-tube_wall,h=tube_l-cap_h+1);
-    for(s=[1,-1]) tongue_cut(s);
-    // magnet pocket in tip cap (ledge holds magnet)
-    translate([0,0,tube_l-mag_h-0.05]) cylinder(d=mag_d+mag_clr,h=mag_h+0.1);
-    translate([0,0,tube_l-cap_h-e]) cylinder(d=mag_d-1,h=cap_h);
-    // tip chamfer
-    translate([0,0,tube_l-0.4]) difference(){ cylinder(r=r_plug+1,h=1); cylinder(r1=r_plug,r2=r_plug-0.4,h=0.4+e); }
+    for(s=[1,-1]) arm(s);
+    // arms are fused to the cap at the root
   }
 }
 
-module assembly(){
-  color("SteelBlue") female();
-  color("Orange") translate([0,0,L_female]) rotate([180,0,0]) male();
-}
+module assembly(){ color("SteelBlue") female(); color("Orange") male(); }
 
 if(part=="female") female();
-else if(part=="male") male();
+else if(part=="male") translate([0,0,L]) rotate([180,0,0]) male();   // print body-end down
 else if(part=="assembly") assembly();
-else if(part=="section") difference(){ assembly(); translate([-20,-40,-20]) cube([40,40,60]); }
+else if(part=="section") difference(){ assembly(); translate([-20,-40,-1]) cube([40,40,40]); }
 
-// print info
-echo(str("tongue L=",tip," t=",tube_wall," deflect needed=",hook_out+clr,
-         " strain~",1.5*tube_wall*(hook_out+clr)/(tip*tip)*100,"%"));
-echo(str("latch overlap (radial)=", r_plug+hook_out-r_bore));
-echo(str("total length incl. eyes=", L_body+2*eye_len));
+// ---- checks (cantilever, end-load approx.) ----
+Lh = z_lip0 - z_root;                     // root -> latch face
+Lb = (z_btn0+z_btn1)/2 - z_root;          // root -> button centre
+need_hook = hook_p + clr;                 // hook travel to clear lip
+ratio = Lh*Lh*(3*Lb-Lh)/(2*Lb*Lb*Lb);
+need_btn = need_hook/ratio;
+echo(str("hook engagement=",r_hook-r_lip," hook travel=",need_hook,
+         " button travel=",need_btn," arm room=",r_in,
+         " strain@root~",1.5*arm_t*need_btn/(Lb*Lb)*100,"%"));
