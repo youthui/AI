@@ -1,64 +1,104 @@
-// Magnetic push-button quick release v5 (key fob size)
-// Magnets sit at the JOINT FACE (centre columns), not deep inside.
-// Mechanism:
-//   arms hang from the male roof -> pass the buttons -> enter the female
-//   -> hooks catch under the female mouth lip.
-//   Press both buttons -> arms bend inward -> hooks clear the lip -> pull apart.
-// Units: mm. Modelled in assembled coordinates (female floor bottom at z=0).
-part = "assembly";   // "female" | "male" | "assembly" | "section"
+// Magnetic quick release v6 - single push-button slide latch
+// z = 0 is the joint face. Female below, male above.
+// Female : centre boss with a neck groove + magnet in its top.
+// Male   : recess + magnet in ceiling + horizontal slider (ring with hole).
+//          Slider rests offset (+X) so the hole's -X edge sits in the neck
+//          under the lip -> locked. Pressing the button (+X end) moves the
+//          slider -X, the hole becomes concentric -> released.
+//          Two curved spring arms on the slider push it back.
+// Male is split in two halves on the XZ plane (y=0) so the slider can be
+// enclosed; key load never passes through the glue joint.
+// part = "female" | "male_a" | "male_b" | "slider" | "assembly" | "section" | "slot2d"
+part = "assembly";
 
-// ---- overall ----
-D       = 10;     // outer diameter
-// ---- magnets (disc) ----
-mag_d   = 3;  mag_h = 2;  mag_clr = 0.1;
-// ---- latch ----
-r_lip   = 3.5;    // female mouth lip inner radius
-lip_h   = 1.0;
-clr     = 0.1;
-hook_p  = 0.5;    // hook protrusion
-hook_h  = 1.5;
-arm_t   = 0.6;
-arm_w   = 3.0;
-slot    = 0.5;
-f_floor = 1.0;    // female floor
-end_gap = 0.5;    // arm tip to female floor
-// ---- buttons / male ----
-btn_gap   = 0.3;
-btn_h     = 2.8;
-btn_proud = 0.2;
-flex_len  = 2.9;  // free arm length between button top and root
-roof      = 1.5;
-// ---- key-ring eyes ----
+D = 12;
+// magnets (disc)
+mag_d = 5; mag_h = 2; mag_clr = 0.1;
+// boss / latch
+r_boss  = 3.6;   // lip radius
+r_neck  = 3.0;
+clr_b   = 0.15;  // boss radial clearance
+eng_clr = 0.1;   // slider edge to neck clearance
+m_floor = 0.8;   // male floor under the slider
+sl_t    = 1.0;   // slider thickness
+slot_h  = 1.2;   // slot height
+lip_band= 0.3;   // full-radius band above neck
+cham    = 0.6;   // boss top chamfer (45 deg)
+roof    = 1.0;
+f_base  = 1.5;   // female body below joint face
+// slider
+rail    = 0.5;   // ring width around the hole
+btn_w   = 3.0;
+btn_proud = 0.9; // button stands proud at rest
+press_extra = 0.15;  // extra travel allowed beyond release point
+// springs (curved arms, concentric with the ring)
+arm_gap = 0.3; arm_t = 0.55; arm_a0 = 65; arm_a1 = 155; nub = 0.4;
+pclr    = 0.15;  // pocket clearance around moving parts
+// eyes
 eye_hole = 4.0; eye_w = 7.0; eye_t = 3.0; eye_len = 6.5; eye_end = 1.2;
+// alignment pins (1.75 mm filament)
+pin_d = 1.85; pin_len = 2.0;
 
 $fn = 96; e = 0.01;
 
 // ---- derived ----
-R       = D/2;
-r_plug  = r_lip - clr;          // arm outer face
-r_in    = r_plug - arm_t;       // arm inner face
-r_hook  = r_plug + hook_p;
-r_bore  = r_hook + clr;
-z_tipA  = f_floor + end_gap;    // arm free end
-z_hook1 = z_tipA + hook_h;      // latch face
-z_ftop  = z_hook1 + lip_h;      // female top = joint face
-z_btn0  = z_ftop + btn_gap;
-z_btn1  = z_btn0 + btn_h;
-z_root  = z_btn1 + flex_len;
-L       = z_root + roof;        // body length
+R      = D/2;
+r_rec  = r_boss + clr_b;            // male floor hole / recess
+r_hole = r_rec;                     // slider hole
+s0     = r_hole - (r_neck+eng_clr); // rest offset of slider (+X)
+s_rel  = r_hole - r_boss - 0.0;     // offset at which boss is free (|s|<=this)
+s1     = s_rel - press_extra;       // deepest press position
+r_ro   = r_hole + rail;
+r_ai   = r_ro + arm_gap; r_ao = r_ai + arm_t;
+z_s0 = m_floor; z_s1 = m_floor + slot_h;
+h_boss = z_s1 + lip_band + cham;
+z_mag0 = h_boss + 0.05;             // male magnet face
+L_male = z_mag0 + mag_h + roof;
 
-// cantilever (end load at button centre), hook beyond the load point
-Lb = z_root - (z_btn0+z_btn1)/2;
-Lh = z_root - z_hook1;
-amp = 1 + 1.5*(Lh-Lb)/Lb;              // hook travel / button travel
-need_hook = hook_p + clr;
-y_btn = need_hook/amp;
-defl = function(z) let(x=z_root-z) x<=Lb ? y_btn*x*x*(3*Lb-x)/(2*Lb*Lb*Lb)
-                                          : y_btn*(1+1.5*(x-Lb)/Lb);
-// centre columns: keep 0.1 clear of the bent arms
-r_col_face = r_in - defl(z_ftop - mag_h) - 0.1;  // around the magnets
-r_col_low  = r_in - defl(z_tipA) - 0.1;          // female column foot
+function P(r,a) = [r*cos(a), r*sin(a)];
+module sector(r0,r1,a0,a1,n=40){
+  polygon(concat([for(i=[0:n]) P(r1,a0+(a1-a0)*i/n)], [for(i=[n:-1:0]) P(r0,a0+(a1-a0)*i/n)]));
+}
 
+// ---------- slider (2D, slider coords: origin = hole centre) ----------
+module arm_half(full=true){
+  a1 = full ? arm_a1 : arm_a1-20;
+  sector(r_ai, r_ao, arm_a0, a1);
+  sector(r_ro-0.2, r_ai+0.05, arm_a0, arm_a0+8);            // root bridge
+  if(full){ tip = P((r_ai+r_ao)/2, arm_a1);
+            translate(tip) translate([-nub, -arm_t/2]) square([nub+0.2, arm_t]); }
+}
+module slider2d(){
+  difference(){ circle(r=r_ro); circle(r=r_hole); }
+  translate([r_hole-0.1, -btn_w/2]) square([R+btn_proud-s0-(r_hole-0.1), btn_w]);
+  for(m=[0,1]) mirror([0,m]) arm_half(true);
+}
+module slider(){ linear_extrude(sl_t) slider2d(); }
+
+// nub abutment face (male coords, at rest)
+nub_x = s0 + P((r_ai+r_ao)/2, arm_a1)[0] - nub;
+
+// ---------- pocket in the male slot layer (2D, male coords) ----------
+module pocket2d(){
+  // ring sweep
+  hull(){ for(s=[s0, s1-0.05]) translate([s,0]) circle(r=r_ro+pclr); }
+  // arm sweep (except the tip region, which is held by the abutment)
+  for(m=[0,1]) mirror([0,m]) for(s=[s1-0.05 : 0.1 : s0+0.001])
+    translate([s,0]) offset(r=pclr) arm_half(false);
+  // tip region at rest, abutment face left exact
+  for(m=[0,1]) mirror([0,m]) intersection(){
+    translate([s0,0]) offset(r=pclr) sector(r_ai-0.2, r_ao, arm_a1-25, arm_a1+2);
+    translate([nub_x+e, -20]) square([40,40]);
+  }
+  for(m=[0,1]) mirror([0,m]) intersection(){
+    translate([s0,0]) offset(delta=pclr) arm_half(true);
+    translate([nub_x+0.02, -20]) square([40,40]);
+  }
+  // button channel
+  translate([0, -(btn_w/2+pclr)]) square([R+5, btn_w+2*pclr]);
+}
+
+// ---------- eye ----------
 module eye(z0,d){
   hz = eye_len - eye_end - eye_hole/2;
   translate([0,0,z0]) scale([1,1,d]) difference(){
@@ -72,69 +112,59 @@ module eye(z0,d){
   }
 }
 
+// ---------- female ----------
 module female(){
   difference(){
-    union(){ cylinder(r=R,h=z_ftop); eye(0,-1); }
-    translate([0,0,f_floor]) cylinder(r=r_bore,h=z_hook1-f_floor);         // bore
-    translate([0,0,z_hook1-e]) cylinder(r=r_lip,h=lip_h+1);                 // mouth
-    translate([0,0,z_ftop-0.4]) cylinder(r1=r_lip,r2=r_lip+0.4,h=0.4+e);    // chamfer
-  }
-  // centre column with magnet at the joint face
-  difference(){
     union(){
-      translate([0,0,f_floor-e]) cylinder(r=r_col_low,h=z_ftop-f_floor);
-      translate([0,0,z_ftop-mag_h-0.6]) cylinder(r1=r_col_low,r2=r_col_face,h=0.6+e);
-      translate([0,0,z_ftop-mag_h]) cylinder(r=r_col_face,h=mag_h-0.05);
+      translate([0,0,-f_base]) cylinder(r=R,h=f_base);
+      eye(-f_base,-1);
+      cylinder(r=r_boss,h=z_s0+e);                                   // base
+      translate([0,0,z_s0]) cylinder(r=r_neck,h=slot_h+e);           // neck
+      translate([0,0,z_s1]) cylinder(r=r_boss,h=lip_band+e);         // lip
+      translate([0,0,z_s1+lip_band]) cylinder(r1=r_boss,r2=r_boss-cham,h=cham); // cam
     }
-    translate([0,0,z_ftop-mag_h-0.05]) cylinder(d=mag_d+mag_clr,h=mag_h+1);
+    translate([0,0,h_boss-mag_h]) cylinder(d=mag_d+mag_clr,h=mag_h+1);
   }
 }
 
-module arm(s){
-  intersection(){
-    translate([s>0?0:-20,-20,-1]) cube([20,40,40]);
-    union(){
-      difference(){            // flex beam, roof -> tip
-        intersection(){ translate([0,0,z_tipA]) cylinder(r=r_plug,h=z_root-z_tipA+e);
-                        translate([-20,-arm_w/2,0]) cube([40,arm_w,40]); }
-        cylinder(r=r_in,h=40);
-      }
-      intersection(){          // hook: flat face up, ramp down
-        translate([-20,-arm_w/2,z_tipA]) cube([40,arm_w,hook_h]);
-        difference(){ translate([0,0,z_tipA]) cylinder(r1=r_plug,r2=r_hook,h=hook_h);
-                      cylinder(r=r_in,h=40); }
-      }
-      intersection(){          // button
-        translate([-20,-arm_w/2,z_btn0]) cube([40,arm_w,btn_h]);
-        difference(){ translate([0,0,z_btn0]) cylinder(r=R+btn_proud,h=btn_h);
-                      cylinder(r=r_in,h=40); }
-      }
-    }
-  }
-}
-
-module male(){
+// ---------- male (whole, before split) ----------
+module male_body(){
   difference(){
-    union(){ translate([0,0,z_ftop]) cylinder(r=R,h=L-z_ftop); eye(L,1); }
-    translate([0,0,z_ftop-e]) cylinder(r=r_in,h=z_root-z_ftop+e);             // cavity
-    translate([-20,-(arm_w/2+slot),z_ftop-e]) cube([40,arm_w+2*slot,z_root-z_ftop+e]); // slots
-  }
-  for(s=[1,-1]) arm(s);
-  // centre column hanging from the roof, magnet at the joint face
-  difference(){
-    translate([0,0,z_ftop+0.05]) cylinder(r=r_col_face,h=z_root-z_ftop);
-    translate([0,0,z_ftop]) cylinder(d=mag_d+mag_clr,h=mag_h+0.05);
+    union(){ cylinder(r=R,h=L_male); eye(L_male,1); }
+    translate([0,0,-e]) cylinder(r=r_rec,h=z_mag0+e);                 // floor hole + recess
+    translate([0,0,z_s0]) linear_extrude(slot_h) pocket2d();          // slider pocket
+    translate([0,0,z_mag0-e]) cylinder(d=mag_d+mag_clr,h=mag_h+e);    // magnet
+    for(x=[-1,1]) translate([x*(R-1.6),0,z_mag0+mag_h/2+0.3]) rotate([90,0,0])
+      cylinder(d=pin_d,h=2*pin_len,center=true);                     // alignment pins
   }
 }
+module male_a(){ intersection(){ male_body(); translate([-20,0,-20]) cube([40,20,60]); } }
+module male_b(){ intersection(){ male_body(); translate([-20,-20,-20]) cube([40,20,60]); } }
 
-module assembly(){ color("SteelBlue") female(); color("Orange") male(); }
+module assembly(){
+  color("SteelBlue") female();
+  color("Orange") male_body();
+  color("Crimson") translate([s0,0,z_s0+0.05]) slider();
+}
 
-if(part=="female") translate([0,0,eye_len]) female();
-else if(part=="male") translate([0,0,L+eye_len]) rotate([180,0,0]) male();
+if(part=="female")      translate([0,0,f_base+eye_len]) female();
+else if(part=="male_a") rotate([90,0,0]) male_a();      // print on split face
+else if(part=="male_b") rotate([-90,0,0]) male_b();
+else if(part=="slider") slider();
 else if(part=="assembly") assembly();
-else if(part=="section") difference(){ assembly(); translate([-20,-40,-10]) cube([40,40,60]); }
+else if(part=="section") difference(){ assembly(); translate([-20,-40,-20]) cube([40,40,60]); }
+else if(part=="slot2d"){ color("Orange") difference(){ circle(r=R); circle(r=r_rec); pocket2d(); }
+                         color("Crimson") translate([s0,0]) slider2d();
+                         color("SteelBlue") circle(r=r_neck); }
 
-echo(str("body L=",L," (female ",z_ftop,", male ",L-z_ftop,") total=",L+2*eye_len));
-echo(str("button travel=",y_btn," hook travel=",need_hook," strain@root~",1.5*arm_t*y_btn/(Lb*Lb)*100,"%"));
-echo(str("column r face=",r_col_face," low=",r_col_low," magnet wall=",r_col_face-(mag_d+mag_clr)/2));
-echo(str("magnet gap at first contact (hook meets lip)~",z_ftop-z_tipA));
+// ---- checks ----
+Larc = (r_ai+r_ao)/2 * (arm_a1-arm_a0) * PI/180;
+trav = s0 - s_rel;
+E = 2000; I = sl_t*pow(arm_t,3)/12;
+echo(str("lengths: female=",f_base," male=",L_male," body=",f_base+L_male," total=",f_base+L_male+2*eye_len));
+echo(str("latch engagement=",r_boss-(r_neck+eng_clr)," release travel=",trav," max travel=",s0-s1));
+echo(str("button proud at rest=",btn_proud," when released=",btn_proud-trav));
+echo(str("spring arm L=",Larc," strain~",1.5*arm_t*(s0-s1)/(Larc*Larc)*100,"% force(PETG,E2GPa) at release ~",
+         2*3*E*I*trav/pow(Larc,3)/9.81*1000,"g"));
+echo(str("thinnest outer wall at arms ~", R - norm([s0,0]+P(r_ao,arm_a0)) - pclr));
+echo(str("neck wall around magnet=", r_neck-(mag_d+mag_clr)/2, " boss top wall=", r_boss-cham-(mag_d+mag_clr)/2));
