@@ -13,7 +13,7 @@ part = "assembly";
 
 D = 12;
 // magnets (disc)
-mag_d = 5; mag_h = 2; mag_clr = 0.1;
+mag_d = 5; mag_h = 4; mag_clr = 0.1;   // 5x2 magnets stacked x2 per side
 // boss / latch
 r_boss  = 3.6;   // lip radius
 r_neck  = 3.0;
