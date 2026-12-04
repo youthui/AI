@@ -20,19 +20,22 @@ r_neck  = 3.0;
 clr_b   = 0.15;  // boss radial clearance
 eng_clr = 0.1;   // slider edge to neck clearance
 m_floor = 0.8;   // male floor under the slider
-sl_t    = 1.0;   // slider thickness
-slot_h  = 1.2;   // slot height
+sl_t    = 1.2;   // slider thickness
+slot_h  = 1.4;   // slot height
 lip_band= 0.3;   // full-radius band above neck
 cham    = 0.6;   // boss top chamfer (45 deg)
 roof    = 1.0;
 f_base  = 1.5;   // female body below joint face
 // slider
-rail    = 0.5;   // ring width around the hole
+rail    = 0.8;   // ring width around the hole (>= 2 lines @0.4 nozzle)
 btn_w   = 3.0;
 btn_proud = 0.9; // button stands proud at rest
 press_extra = 0.15;  // extra travel allowed beyond release point
-// springs (curved arms, concentric with the ring)
-arm_gap = 0.3; arm_t = 0.55; arm_a0 = 65; arm_a1 = 155; nub = 0.4;
+// spring: vertical leaf inside the male (-X side), printed in the split plane
+leaf_t   = 0.8;   // leaf thickness (X)  - 2 lines @0.4 nozzle
+leaf_w   = 1.2;   // leaf width (Y), split 0.6 + 0.6 between the halves
+leaf_pre = 0.1;   // preload against the slider at rest
+leaf_top = 0.6;   // material above the leaf root (roof)
 pclr    = 0.15;  // pocket clearance around moving parts
 // eyes
 eye_hole = 4.0; eye_w = 7.0; eye_t = 3.0; eye_len = 6.5; eye_end = 1.2;
@@ -49,11 +52,11 @@ s0     = r_hole - (r_neck+eng_clr); // rest offset of slider (+X)
 s_rel  = r_hole - r_boss - 0.0;     // offset at which boss is free (|s|<=this)
 s1     = s_rel - press_extra;       // deepest press position
 r_ro   = r_hole + rail;
-r_ai   = r_ro + arm_gap; r_ao = r_ai + arm_t;
 z_s0 = m_floor; z_s1 = m_floor + slot_h;
 h_boss = z_s1 + lip_band + cham;
 z_mag0 = h_boss + 0.05;             // male magnet face
 L_male = z_mag0 + mag_h + roof;
+z_leaf_root = L_male - leaf_top;
 
 function P(r,a) = [r*cos(a), r*sin(a)];
 module sector(r0,r1,a0,a1,n=40){
@@ -61,41 +64,29 @@ module sector(r0,r1,a0,a1,n=40){
 }
 
 // ---------- slider (2D, slider coords: origin = hole centre) ----------
-module arm_half(full=true){
-  a1 = full ? arm_a1 : arm_a1-20;
-  sector(r_ai, r_ao, arm_a0, a1);
-  sector(r_ro-0.2, r_ai+0.05, arm_a0, arm_a0+8);            // root bridge
-  if(full){ tip = P((r_ai+r_ao)/2, arm_a1);
-            translate(tip) translate([-nub, -arm_t/2]) square([nub+0.2, arm_t]); }
-}
 module slider2d(){
   difference(){ circle(r=r_ro); circle(r=r_hole); }
   translate([r_hole-0.1, -btn_w/2]) square([R+btn_proud-s0-(r_hole-0.1), btn_w]);
-  for(m=[0,1]) mirror([0,m]) arm_half(true);
 }
 module slider(){ linear_extrude(sl_t) slider2d(); }
 
-// nub abutment face (male coords, at rest)
-nub_x = s0 + P((r_ai+r_ao)/2, arm_a1)[0] - nub;
-
 // ---------- pocket in the male slot layer (2D, male coords) ----------
 module pocket2d(){
-  // ring sweep
-  hull(){ for(s=[s0, s1-0.05]) translate([s,0]) circle(r=r_ro+pclr); }
-  // arm sweep (except the tip region, which is held by the abutment)
-  for(m=[0,1]) mirror([0,m]) for(s=[s1-0.05 : 0.1 : s0+0.001])
-    translate([s,0]) offset(r=pclr) arm_half(false);
-  // tip region at rest, abutment face left exact
-  for(m=[0,1]) mirror([0,m]) intersection(){
-    translate([s0,0]) offset(r=pclr) sector(r_ai-0.2, r_ao, arm_a1-25, arm_a1+2);
-    translate([nub_x+e, -20]) square([40,40]);
-  }
-  for(m=[0,1]) mirror([0,m]) intersection(){
-    translate([s0,0]) offset(delta=pclr) arm_half(true);
-    translate([nub_x+0.02, -20]) square([40,40]);
-  }
-  // button channel
-  translate([0, -(btn_w/2+pclr)]) square([R+5, btn_w+2*pclr]);
+  hull(){ for(s=[s0, s1-0.05]) translate([s,0]) circle(r=r_ro+pclr); }   // ring sweep
+  translate([0, -(btn_w/2+pclr)]) square([R+5, btn_w+2*pclr]);           // button channel
+}
+
+// leaf spring (male coords). Tip bears on the slider's -X edge.
+x_leaf_in  = s0 - r_ro + leaf_pre;          // leaf inner face at rest (overlaps slider by preload)
+x_leaf_out = x_leaf_in - leaf_t;
+z_leaf0    = z_s0 + 0.2;                    // leaf tip (just above male floor)
+module leaf(){
+  translate([x_leaf_out, -leaf_w/2, z_leaf0]) cube([leaf_t, leaf_w, z_leaf_root - z_leaf0 + e]);
+}
+module leaf_cavity(){
+  // room for the leaf to bend outward (-X) by the full travel
+  translate([x_leaf_out - (s0-s1) - 0.25, -(leaf_w/2+pclr), z_s0])
+    cube([x_leaf_in - x_leaf_out + (s0-s1) + 0.25 + 0.3, leaf_w+2*pclr, z_leaf_root - z_s0]);
 }
 
 // ---------- eye ----------
@@ -134,9 +125,11 @@ module male_body(){
     translate([0,0,-e]) cylinder(r=r_rec,h=z_mag0+e);                 // floor hole + recess
     translate([0,0,z_s0]) linear_extrude(slot_h) pocket2d();          // slider pocket
     translate([0,0,z_mag0-e]) cylinder(d=mag_d+mag_clr,h=mag_h+e);    // magnet
-    for(x=[-1,1]) translate([x*(R-1.6),0,z_mag0+mag_h/2+0.3]) rotate([90,0,0])
-      cylinder(d=pin_d,h=2*pin_len,center=true);                     // alignment pins
+    leaf_cavity();
+    for(z=[z_mag0+0.9, L_male-roof-0.9]) translate([R-1.6,0,z]) rotate([90,0,0])
+      cylinder(d=pin_d,h=2*pin_len,center=true);                     // alignment pins (+X side; -X holds the leaf)
   }
+  leaf();
 }
 module male_a(){ intersection(){ male_body(); translate([-20,0,-20]) cube([40,20,60]); } }
 module male_b(){ intersection(){ male_body(); translate([-20,-20,-20]) cube([40,20,60]); } }
@@ -153,18 +146,21 @@ else if(part=="male_b") rotate([-90,0,0]) male_b();
 else if(part=="slider") slider();
 else if(part=="assembly") assembly();
 else if(part=="section") difference(){ assembly(); translate([-20,-40,-20]) cube([40,40,60]); }
-else if(part=="slot2d"){ color("Orange") difference(){ circle(r=R); circle(r=r_rec); pocket2d(); }
+else if(part=="slot2d"){ color("Orange") difference(){ circle(r=R); circle(r=r_rec); pocket2d();
+                           projection(cut=true) translate([0,0,-(z_s0+0.6)]) leaf_cavity(); }
+                         color("DarkOrange") projection(cut=true) translate([0,0,-(z_s0+0.6)]) leaf();
                          color("Crimson") translate([s0,0]) slider2d();
                          color("SteelBlue") circle(r=r_neck); }
 
 // ---- checks ----
-Larc = (r_ai+r_ao)/2 * (arm_a1-arm_a0) * PI/180;
-trav = s0 - s_rel;
-E = 2000; I = sl_t*pow(arm_t,3)/12;
+trav  = s0 - s_rel;
+Lleaf = z_leaf_root - (z_s0 + sl_t/2);
+E = 2000; I = leaf_w*pow(leaf_t,3)/12;
 echo(str("lengths: female=",f_base," male=",L_male," body=",f_base+L_male," total=",f_base+L_male+2*eye_len));
 echo(str("latch engagement=",r_boss-(r_neck+eng_clr)," release travel=",trav," max travel=",s0-s1));
 echo(str("button proud at rest=",btn_proud," when released=",btn_proud-trav));
-echo(str("spring arm L=",Larc," strain~",1.5*arm_t*(s0-s1)/(Larc*Larc)*100,"% force(PETG,E2GPa) at release ~",
-         2*3*E*I*trav/pow(Larc,3)/9.81*1000,"g"));
-echo(str("thinnest outer wall at arms ~", R - norm([s0,0]+P(r_ao,arm_a0)) - pclr));
-echo(str("neck wall around magnet=", r_neck-(mag_d+mag_clr)/2, " boss top wall=", r_boss-cham-(mag_d+mag_clr)/2));
+echo(str("leaf L=",Lleaf," strain@max~",1.5*leaf_t*(s0-s1+leaf_pre)/(Lleaf*Lleaf)*100,"% force at release(PETG E2GPa)~",
+         3*E*I*(trav+leaf_pre)/pow(Lleaf,3)/9.81*1000,"g"));
+echo(str("min feature: rail=",rail," leaf=",leaf_t," slider t=",sl_t));
+echo(str("wall outside leaf cavity=", R-(-(x_leaf_out-(s0-s1)-0.25)), " (at y=0)"));
+echo(str("wall outside ring pocket @45deg ~", R - (s0*cos(45)+sqrt(pow(r_ro+pclr,2)-pow(s0*sin(45),2)))));
