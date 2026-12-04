@@ -13,7 +13,7 @@ part = "assembly";
 
 D = 16;
 // magnets (disc)
-mag_d = 5; mag_h = 4; mag_clr = 0.1;   // 5x2 magnets stacked x2 per side
+mag_d = 5; mag_h = 4; mag_clr = 0.1;   // 5x1 magnets stacked x4 per side
 // boss / latch
 r_boss  = 3.6;   // lip radius
 r_neck  = 3.0;
@@ -32,9 +32,9 @@ btn_w   = 3.0;
 btn_proud = 0.9; // button stands proud at rest
 press_extra = 0.15;  // extra travel allowed beyond release point
 // magnetic return: two discs (axis X) facing with like poles -> repel
-rm_d    = 3;     // return magnet diameter
+rm_d    = 5;     // return magnet diameter (same 5x1 magnet as the main stacks)
 rm_t    = 1;     // return magnet thickness
-rm_skin = 0.3;   // slider lug wall between ring and magnet
+rm_skin = 0.5;   // lug wall behind the magnet (+X side)
 rm_wall = 0.6;   // male outer wall behind the body magnet
 lug_wall= 0.8;   // lug wall around the magnet (Y/Z), 2 lines @0.4
 pclr    = 0.15;  // pocket clearance around moving parts
@@ -69,14 +69,18 @@ module slider2d(){
   translate([r_hole-0.1, -btn_w/2]) square([R+btn_proud-s0-(r_hole-0.1), btn_w]);
 }
 // lug on the -X side carrying the return magnet (slider coords)
-lug_x1 = -r_ro + 0.3;                    // overlaps the ring
-lug_x0 = -r_ro - rm_skin - rm_t;         // magnet face side (-X)
+lug_x1 = -r_ro + 0.3;                    // bridge overlaps the ring (slider plane only)
+lug_in = -(s0 + r_boss + 0.15);          // upper lug inner face: clears the boss at rest
+lug_x0 = lug_in - rm_skin - rm_t;        // magnet face side (-X)
 lug_hw = rm_d/2 + lug_wall;              // half width (Y)
 lug_h  = rm_d + 2*lug_wall;              // height (Z)
 rm_zc  = lug_h/2;                        // magnet centre height above slider bottom
 module lug(){
   difference(){
-    translate([lug_x0, -lug_hw, 0]) cube([lug_x1-lug_x0, 2*lug_hw, lug_h]);
+    union(){
+      translate([lug_x0, -lug_hw, 0]) cube([lug_in-lug_x0, 2*lug_hw, lug_h]);   // magnet block
+      translate([lug_in-e, -lug_hw, 0]) cube([lug_x1-lug_in+e, 2*lug_hw, sl_t]); // bridge to ring
+    }
     translate([lug_x0-e, 0, rm_zc]) rotate([0,90,0]) cylinder(d=rm_d+0.1, h=rm_t+e);  // magnet pocket, open to -X
     cylinder(r=r_hole, h=lug_h+1);       // keep the hole clear
   }
