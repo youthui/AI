@@ -11,7 +11,7 @@
 // part = "female" | "male_a" | "male_b" | "slider" | "assembly" | "section" | "slot2d"
 part = "assembly";
 
-D = 12;
+D = 16;
 // magnets (disc)
 mag_d = 5; mag_h = 4; mag_clr = 0.1;   // 5x2 magnets stacked x2 per side
 // boss / latch
@@ -31,11 +31,12 @@ rail    = 0.8;   // ring width around the hole (>= 2 lines @0.4 nozzle)
 btn_w   = 3.0;
 btn_proud = 0.9; // button stands proud at rest
 press_extra = 0.15;  // extra travel allowed beyond release point
-// spring: vertical leaf inside the male (-X side), printed in the split plane
-leaf_t   = 0.8;   // leaf thickness (X)  - 2 lines @0.4 nozzle
-leaf_w   = 1.2;   // leaf width (Y), split 0.6 + 0.6 between the halves
-leaf_pre = 0.1;   // preload against the slider at rest
-leaf_top = 0.6;   // material above the leaf root (roof)
+// magnetic return: two discs (axis X) facing with like poles -> repel
+rm_d    = 3;     // return magnet diameter
+rm_t    = 1;     // return magnet thickness
+rm_skin = 0.3;   // slider lug wall between ring and magnet
+rm_wall = 0.6;   // male outer wall behind the body magnet
+lug_wall= 0.8;   // lug wall around the magnet (Y/Z), 2 lines @0.4
 pclr    = 0.15;  // pocket clearance around moving parts
 // eyes
 eye_hole = 4.0; eye_w = 7.0; eye_t = 3.0; eye_len = 6.5; eye_end = 1.2;
@@ -56,7 +57,6 @@ z_s0 = m_floor; z_s1 = m_floor + slot_h;
 h_boss = z_s1 + lip_band + cham;
 z_mag0 = h_boss + 0.05;             // male magnet face
 L_male = z_mag0 + mag_h + roof;
-z_leaf_root = L_male - leaf_top;
 
 function P(r,a) = [r*cos(a), r*sin(a)];
 module sector(r0,r1,a0,a1,n=40){
@@ -68,25 +68,40 @@ module slider2d(){
   difference(){ circle(r=r_ro); circle(r=r_hole); }
   translate([r_hole-0.1, -btn_w/2]) square([R+btn_proud-s0-(r_hole-0.1), btn_w]);
 }
-module slider(){ linear_extrude(sl_t) slider2d(); }
+// lug on the -X side carrying the return magnet (slider coords)
+lug_x1 = -r_ro + 0.3;                    // overlaps the ring
+lug_x0 = -r_ro - rm_skin - rm_t;         // magnet face side (-X)
+lug_hw = rm_d/2 + lug_wall;              // half width (Y)
+lug_h  = rm_d + 2*lug_wall;              // height (Z)
+rm_zc  = lug_h/2;                        // magnet centre height above slider bottom
+module lug(){
+  difference(){
+    translate([lug_x0, -lug_hw, 0]) cube([lug_x1-lug_x0, 2*lug_hw, lug_h]);
+    translate([lug_x0-e, 0, rm_zc]) rotate([0,90,0]) cylinder(d=rm_d+0.1, h=rm_t+e);  // magnet pocket, open to -X
+    cylinder(r=r_hole, h=lug_h+1);       // keep the hole clear
+  }
+}
+module slider(){ linear_extrude(sl_t) slider2d(); lug(); }
 
 // ---------- pocket in the male slot layer (2D, male coords) ----------
 module pocket2d(){
-  hull(){ for(s=[s0, s1-0.05]) translate([s,0]) circle(r=r_ro+pclr); }   // ring sweep
+  hull(){ for(s=[s0-pclr, s1-0.05]) translate([s,0]) circle(r=r_ro+pclr); }   // ring sweep (+X side = exact rest stop)
   translate([0, -(btn_w/2+pclr)]) square([R+5, btn_w+2*pclr]);           // button channel
 }
 
-// leaf spring (male coords). Tip bears on the slider's -X edge.
-x_leaf_in  = s0 - r_ro + leaf_pre;          // leaf inner face at rest (overlaps slider by preload)
-x_leaf_out = x_leaf_in - leaf_t;
-z_leaf0    = z_s0 + 0.2;                    // leaf tip (just above male floor)
-module leaf(){
-  translate([x_leaf_out, -leaf_w/2, z_leaf0]) cube([leaf_t, leaf_w, z_leaf_root - z_leaf0 + e]);
+// return magnets (male coords)
+x_rmb1 = -(R - rm_wall);                 // body magnet outer face
+x_rmb0 = x_rmb1 + rm_t;                  // body magnet inner face
+z_rm   = z_s0 + rm_zc;                   // magnet centre height
+gap_rest = (s0 + lug_x0) - x_rmb0;
+gap_press= gap_rest - (s0 - s1);
+module lug_pocket(){
+  hull() for(s=[s0, s1-0.05]) translate([s + lug_x0 - pclr, -(lug_hw+pclr), z_s0])
+    cube([lug_x1 - lug_x0 + 2*pclr, 2*(lug_hw+pclr), lug_h + pclr]);
 }
-module leaf_cavity(){
-  // room for the leaf to bend outward (-X) by the full travel
-  translate([x_leaf_out - (s0-s1) - 0.25, -(leaf_w/2+pclr), z_s0])
-    cube([x_leaf_in - x_leaf_out + (s0-s1) + 0.25 + 0.3, leaf_w+2*pclr, z_leaf_root - z_s0]);
+module body_magnet_pocket(){
+  // open toward the lug pocket (no thin wall); repulsion pushes it outward into its seat
+  translate([x_rmb1, 0, z_rm]) rotate([0,90,0]) cylinder(d=rm_d+0.1, h=rm_t+0.6);
 }
 
 // ---------- eye ----------
@@ -125,11 +140,11 @@ module male_body(){
     translate([0,0,-e]) cylinder(r=r_rec,h=z_mag0+e);                 // floor hole + recess
     translate([0,0,z_s0]) linear_extrude(slot_h) pocket2d();          // slider pocket
     translate([0,0,z_mag0-e]) cylinder(d=mag_d+mag_clr,h=mag_h+e);    // magnet
-    leaf_cavity();
-    for(z=[z_mag0+0.9, L_male-roof-0.9]) translate([R-1.6,0,z]) rotate([90,0,0])
-      cylinder(d=pin_d,h=2*pin_len,center=true);                     // alignment pins (+X side; -X holds the leaf)
+    lug_pocket();
+    body_magnet_pocket();
+    for(z=[z_s1+1.4, L_male-1.9]) translate([R-1.6,0,z]) rotate([90,0,0])
+      cylinder(d=pin_d,h=2*pin_len,center=true);                     // alignment pins (+X side; -X holds the lug)
   }
-  leaf();
 }
 module male_a(){ intersection(){ male_body(); translate([-20,0,-20]) cube([40,20,60]); } }
 module male_b(){ intersection(){ male_body(); translate([-20,-20,-20]) cube([40,20,60]); } }
@@ -147,20 +162,18 @@ else if(part=="slider") slider();
 else if(part=="assembly") assembly();
 else if(part=="section") difference(){ assembly(); translate([-20,-40,-20]) cube([40,40,60]); }
 else if(part=="slot2d"){ color("Orange") difference(){ circle(r=R); circle(r=r_rec); pocket2d();
-                           projection(cut=true) translate([0,0,-(z_s0+0.6)]) leaf_cavity(); }
-                         color("DarkOrange") projection(cut=true) translate([0,0,-(z_s0+0.6)]) leaf();
+                           projection(cut=true) translate([0,0,-(z_s0+0.6)]) lug_pocket();
+                           projection(cut=true) translate([0,0,-z_rm]) body_magnet_pocket(); }
+                         color("DarkOrange") translate([s0,0]) projection(cut=true) translate([0,0,-0.6]) lug();
                          color("Crimson") translate([s0,0]) slider2d();
                          color("SteelBlue") circle(r=r_neck); }
 
 // ---- checks ----
 trav  = s0 - s_rel;
-Lleaf = z_leaf_root - (z_s0 + sl_t/2);
-E = 2000; I = leaf_w*pow(leaf_t,3)/12;
 echo(str("lengths: female=",f_base," male=",L_male," body=",f_base+L_male," total=",f_base+L_male+2*eye_len));
 echo(str("latch engagement=",r_boss-(r_neck+eng_clr)," release travel=",trav," max travel=",s0-s1));
 echo(str("button proud at rest=",btn_proud," when released=",btn_proud-trav));
-echo(str("leaf L=",Lleaf," strain@max~",1.5*leaf_t*(s0-s1+leaf_pre)/(Lleaf*Lleaf)*100,"% force at release(PETG E2GPa)~",
-         3*E*I*(trav+leaf_pre)/pow(Lleaf,3)/9.81*1000,"g"));
-echo(str("min feature: rail=",rail," leaf=",leaf_t," slider t=",sl_t));
-echo(str("wall outside leaf cavity=", R-(-(x_leaf_out-(s0-s1)-0.25)), " (at y=0)"));
-echo(str("wall outside ring pocket @45deg ~", R - (s0*cos(45)+sqrt(pow(r_ro+pclr,2)-pow(s0*sin(45),2)))));
+echo(str("return magnets phi",rm_d,"x",rm_t," gap rest=",gap_rest," pressed=",gap_press));
+echo(str("min feature: rail=",rail," slider t=",sl_t," lug wall=",lug_wall));
+echo(str("wall behind body magnet=",rm_wall));
+echo(str("lug top z=",z_s0+lug_h+pclr," vs male recess top=",z_mag0," (lug is outside r=",-(s1+lug_x1)," > r_rec ",r_rec,")"));
