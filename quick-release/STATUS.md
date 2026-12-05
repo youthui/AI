@@ -5,8 +5,8 @@
 - 次の作業：Bambu Studioに4部品を読み込み → スライス → 結果をユーザーに報告（印刷開始はユーザーの指示待ち）
 
 ## 前提（3Dプリンタ関連）
-- プリンタ：Bambu Lab製（機種は未確認 → ユーザーに確認）
-- ノズル：0.4mm前提で設計（実機は未確認 → ユーザーに確認）
+- プリンタ：Bambu Lab A1（ユーザー確認済み）
+- ノズル：0.4mm（ユーザー確認済み。設計の前提と一致）
 - STLの作り方：OpenSCAD（`quick_release.scad`、パラメータ式）→ `openscad -o <part>.stl -D 'part="<part>"' quick_release.scad`
   - part = female / male_a / male_b / slider（確認用に assembly / section / slot2d）
 - 素材：PETG推奨
