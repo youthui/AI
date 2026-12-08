@@ -11,6 +11,7 @@ description: YouTube の URL を渡されたとき、動画の字幕とメタデ
    - `pip install -q yt-dlp`（未導入なら）
    - `python3 tools/yt_transcript.py "<URL>" <作業ディレクトリ>`
    - `--no-playlist` 付きなので `&list=` 付き URL でも単体動画だけ取る
+   - 元言語の字幕（-orig）だけ取る。自動翻訳トラックは 429 になりやすい
 2. 読む
    - `<id>.meta.txt`（タイトル・チャプター・説明欄・出典リンク）
    - `<id>.transcript.txt`（字幕本文）

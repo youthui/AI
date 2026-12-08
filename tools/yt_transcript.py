@@ -19,7 +19,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-LANGS = ["ja-orig", "ja", "en-orig", "en"]
+# 元言語トラック（-orig）のみ取得する。
+# 自動翻訳トラック（ja / en）まで要求すると 429 で全体が失敗しやすい。
+LANGS = ["ja-orig", "en-orig"]
 
 
 def fetch(url: str, out: Path) -> str:
