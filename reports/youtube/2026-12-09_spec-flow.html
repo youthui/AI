@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>仕様化と実装フロー</title>
+<meta name="claude:search" content="Matt Pocock氏のスキル to-spec・to-tickets・compact・implement-spec の具体的な作業内容を図解した解説ページ。会話から仕様Issue、サブIssue、並行実装までの流れを、Issueの見本、チケットの依存関係を一段ずつ進められる図、コンテキスト圧縮の模式図で示す。開発ワークフローの図解、仕様書の書き方の例。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for a developer
+   IDEA a GitHub issue board: the spec and tickets drawn as the real issues they are
+   PICTURE the pipeline of stations from conversation to integration branch, each with its artifact
+   COLOUR white ground, near-black ink, orange #ff5a1f for "ready now", green for done, grey for blocked
+   TYPE Noto Sans JP 900 display + Noto Sans JP text, JetBrains Mono for commands
+   LAYOUT laptop: title, then pipeline full width; phone: title, pipeline stacked vertically */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#e9ebee);--mute:light-dark(#5b6168,#9aa1a9);--line:light-dark(#d9dde2,#2c3136);--panel:light-dark(#f4f6f8,#1b1f23);--acc:light-dark(#e84a12,#ff7a45);--accbg:light-dark(#fff0e9,#3a1e12);--ok:light-dark(#1a7f37,#4cc26b);--okbg:light-dark(#e8f6ec,#13291a);--blk:light-dark(#8a9199,#6c737b)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1180px;margin:0 auto}
+h1{font-weight:900;font-size:clamp(30px,4.4vw,48px);line-height:1.15;letter-spacing:-.01em;margin:0 0 12px}
+h2{font-weight:900;font-size:clamp(22px,2.6vw,30px);line-height:1.3;margin:0 0 6px}
+h3{font-size:18px;margin:22px 0 8px}
+p{margin:0 0 12px}
+.lead{font-size:17px;max-width:62ch;color:var(--ink)}
+.note{font-size:13px;color:var(--mute)}
+code,.cmd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.9em}
+code{background:var(--panel);padding:1px 6px;border-radius:4px}
+a{color:var(--acc)}
+.alt{background:var(--panel)}
+/* pipeline */
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin-top:26px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg)}
+.st{padding:16px 16px 18px;border-right:1px solid var(--line);position:relative}
+.st:last-child{border-right:0}
+.st .who{font-size:12px;font-weight:700;display:inline-block;padding:1px 8px;border-radius:99px;margin-bottom:8px}
+.h{background:var(--accbg);color:var(--acc)}
+.a{background:var(--okbg);color:var(--ok)}
+.st .cmd{display:block;font-size:15px;font-weight:500;margin-bottom:6px}
+.st .out{margin-top:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font-size:13px;line-height:1.5;background:var(--panel)}
+.st .out b{display:block;font-size:14px}
+.st::after{content:"→";position:absolute;right:-9px;top:16px;width:18px;height:18px;line-height:16px;text-align:center;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:50%;z-index:1;color:var(--mute)}
+.st:last-child::after{display:none}
+.st p{font-size:14px;line-height:1.6;margin:0}
+/* table */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:500}
+tr.hl td{background:var(--accbg)}
+td.n{white-space:nowrap;font-weight:700}
+/* two col */
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;margin-top:18px;align-items:start}
+ol.steps{padding-left:1.3em;margin:0}
+ol.steps li{margin-bottom:10px}
+/* issue mock */
+.issue{border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+.issue .top{padding:12px 16px;border-bottom:1px solid var(--line)}
+.issue .t{font-size:18px;font-weight:700;line-height:1.4}
+.lab{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;border:1px solid var(--ok);color:var(--ok);margin-top:6px}
+.issue .body{padding:4px 16px 14px;font-size:14px;line-height:1.65}
+.issue h4{font-size:15px;margin:14px 0 4px;padding-bottom:3px;border-bottom:1px solid var(--line)}
+.issue ul,.issue ol{margin:4px 0;padding-left:1.3em}
+.issue .more{color:var(--mute);font-size:13px}
+.tag{font-size:12px;color:var(--mute)}
+/* tickets */
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+button{font:inherit;font-size:15px;font-weight:700;padding:10px 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;min-height:44px}
+button.sec{background:transparent;color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.status{font-weight:700;font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.col h5{font-size:13px;color:var(--mute);font-weight:500;margin:0 0 8px}
+.tk{border:1px solid var(--line);border-left:4px solid var(--blk);border-radius:6px;padding:9px 11px;margin-bottom:10px;font-size:14px;line-height:1.5;background:var(--bg);transition:background .3s,border-color .3s}
+.tk .id{font-weight:700;margin-right:4px}
+.tk .dep{display:block;font-size:12px;color:var(--mute);margin-top:4px}
+.tk.ready{border-left-color:var(--acc);background:var(--accbg)}
+.tk.done{border-left-color:var(--ok);background:var(--okbg)}
+.tk.done .t2{text-decoration:line-through;text-decoration-color:var(--ok)}
+.card{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--bg);font-size:14px;line-height:1.65}
+.card h4{margin:0 0 6px;font-size:16px}
+.card ul{margin:4px 0 8px;padding-left:1.2em;list-style:none}
+.card li::before{content:"☐ ";color:var(--mute)}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:10px}
+.slice{border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px}
+.layers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:8px 0}
+.layers span{font-size:12px;text-align:center;padding:5px 2px;border-radius:4px;background:var(--panel);color:var(--mute)}
+.layers span.on{background:var(--acc);color:#fff}
+/* context bars */
+.ctx{margin-top:12px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;align-items:center;margin-bottom:12px;font-size:14px}
+.bar{display:flex;height:34px;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.bar span{display:flex;align-items:center;padding:0 8px;font-size:12px;white-space:nowrap;overflow:hidden;color:#fff}
+.s1{background:#8a6a5a}.s2{background:#a0522d}.s3{background:#6b7a8f}.s4{background:var(--ok)}.s5{background:var(--acc)}
+.free{background:transparent!important;color:var(--mute)!important}
+/* terminal */
+pre.term{background:#16181b;color:#e9ebee;border-radius:8px;padding:14px 16px;font-size:13.5px;line-height:1.7;overflow-x:auto;margin:12px 0}
+pre.term .u{color:#ff9b6b}pre.term .c{color:#8b939c}
+/* swimlane */
+.lanes{display:grid;gap:10px;margin-top:14px}
+.ln{display:grid;grid-template-columns:10.5em minmax(0,1fr);gap:12px;align-items:start;border-top:1px solid var(--line);padding-top:10px}
+.ln b{font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-size:13px;line-height:1.5;padding:6px 10px;border-radius:6px;background:var(--panel);border:1px solid var(--line)}
+.chip em{font-style:normal;font-weight:700;color:var(--acc);margin-right:4px}
+.src li{margin-bottom:4px;font-size:14px}
+@media(max-width:900px){.pipe{grid-template-columns:minmax(0,1fr)}.st{border-right:0;border-bottom:1px solid var(--line)}.st:last-child{border-bottom:0}.st::after{content:"↓";right:auto;left:20px;top:auto;bottom:-9px}.two{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-size:12px;flex:none}.vs{grid-template-columns:minmax(0,1fr)}.ln{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.tk{transition:none}}
+</style>
+
+<section class="band">
+<div class="in">
+<h1>仕様とチケットの作り方と、<br>実装中の作業フロー</h1>
+<p class="lead">40問の会話で決めた内容を、GitHub の Issue に書き写す。次に、それを並行して作れる9枚のチケットに切り分ける。最後に会話を捨て、Issue だけを頼りにエージェントが実装する。これが④の工程である。</p>
+<p class="note">題材：Matt Pocock氏の動画「Watch me ship a 21,000-line feature with mattpocock/skills」（2026-11-18）。スキルの手順は <a href="https://github.com/mattpocock/skills">mattpocock/skills</a> の SKILL.md（2026-12-07時点）による。動画の時点とは内容が違う可能性がある。</p>
+
+<div class="pipe" aria-label="会話から実装までの流れ">
+<div class="st"><span class="who h">人間＋エージェント</span><span class="cmd">/grill-with-docs</span><p>質問に答えて、用語・データモデル・画面を決める。</p><div class="out"><b>会話（Q1〜Q40）</b>試作 A案、用語集と ADR の更新</div></div>
+<div class="st"><span class="who h">人間が起動</span><span class="cmd">/to-spec</span><p>会話を読み、決まったことを仕様に整理する。質問はしない。</p><div class="out"><b>仕様 Issue 1件</b>ユーザーストーリー約47件</div></div>
+<div class="st"><span class="who h">人間が承認</span><span class="cmd">/to-tickets</span><p>仕様を、1セッションで作り切れる大きさに分ける。</p><div class="out"><b>サブ Issue 9件</b>各チケットに「待ち」の関係</div></div>
+<div class="st"><span class="who h">人間が起動</span><span class="cmd">/compact</span><p>長い会話を短い要約に置き換え、作業領域を空ける。</p><div class="out"><b>要約＋Issue への参照</b>所要約1分</div></div>
+<div class="st"><span class="who a">エージェント</span><span class="cmd">/implement-spec</span><p>Issue を読み、サブエージェントに並行して実装させる。</p><div class="out"><b>統合ブランチと PR</b>約21,000行、45分〜1時間</div></div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="in">
+<h2>開発全体のどこで、誰が何をするか</h2>
+<p>④は、人間が主役の前半と、エージェントが主役の後半をつなぐ「引き継ぎ」の工程である。</p>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>工程</th><th>人間がすること</th><th>エージェントがすること</th><th>残る成果物</th></tr></thead>
+<tbody>
+<tr><td class="n" data-l="工程">① 入り口</td><td data-l="人間">変更の大きさを見て、使うスキルを選ぶ</td><td data-l="エージェント">—</td><td data-l="成果物">—</td></tr>
+<tr><td class="n" data-l="工程">② grill</td><td data-l="人間">「なぜ困っているか」を話し、40問に答える</td><td data-l="エージェント">質問し、用語集と ADR を書き換える</td><td data-l="成果物">GLOSSARY.md、ADR 0060</td></tr>
+<tr><td class="n" data-l="工程">③ 試作</td><td data-l="人間">3案を触って A案を選び、直しを伝える</td><td data-l="エージェント">サブエージェントで A/B/C を作る</td><td data-l="成果物">試作ブランチ</td></tr>
+<tr class="hl"><td class="n" data-l="工程">④ 仕様化</td><td data-l="人間">テストの境目とチケットの分け方を承認する</td><td data-l="エージェント">仕様とチケットを書き、Issue に登録する</td><td data-l="成果物">仕様 Issue、サブ Issue 9件</td></tr>
+<tr><td class="n" data-l="工程">⑤ 実装</td><td data-l="人間">席を外す</td><td data-l="エージェント">並行実装、マージ、自動レビュー</td><td data-l="成果物">統合ブランチ（約21,000行）</td></tr>
+<tr><td class="n" data-l="工程">⑥ 分割レビュー</td><td data-l="人間">7本の PR を読み、不満をコメントする</td><td data-l="エージェント">PR を戻しやすい順に分割する</td><td data-l="成果物">PR 7本、レビューコメント12件</td></tr>
+<tr><td class="n" data-l="工程">⑦ retro</td><td data-l="人間">改善案を選び、Issue 化を指示する</td><td data-l="エージェント">約30セッションの記録を分析する</td><td data-l="成果物">改善 Issue 約20件</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>/to-spec：会話を1件の Issue に書き写す</h2>
+<p>新しく考えるのではなく、すでに会話で決まったことを決まった型に流し込む。会話は消えるが、Issue は残る。</p>
+<div class="two">
+<div>
+<h3>スキルが行う手順</h3>
+<ol class="steps">
+<li>リポジトリを読み、用語集の言葉と既存の ADR に合わせる。</li>
+<li>どこでテストするか（テストの境目）を考え、人間に確認する。境目は少ないほど良い。動画では「テストの場所」についての質問に答えていた。</li>
+<li>下の型で仕様を書き、Issue トラッカーに登録する。ラベル <code>ready-for-agent</code>（エージェントが着手してよい）を付ける。</li>
+</ol>
+<h3>書かないもの</h3>
+<p>ファイルのパスやコード片は書かない。すぐに古くなるからである。ただし、試作で作った状態遷移や型の定義のように、文章より正確に決定を表すものは例外として載せる。</p>
+<p class="note">動画では、Issue に約47件のユーザーストーリーと、試作ブランチへの参照が入っていた。</p>
+</div>
+<div>
+<div class="issue" aria-label="仕様 Issue の見本">
+<div class="top"><div class="t">顔の横でサムネイル・ダイアグラムを直接編集する</div><span class="lab">ready-for-agent</span> <span class="tag">見本：動画の内容から再構成。実物の Issue ではない</span></div>
+<div class="body">
+<h4>Problem Statement（課題）</h4>
+<p>サムネイルに図を入れるには、図の画面に移ってスクリーンショットを撮り、貼り直す必要がある。位置がずれると最初からやり直しになる。</p>
+<h4>Solution（解決策）</h4>
+<p>サムネイル画面の中で、顔写真の横に直接図を描けるようにする。</p>
+<h4>User Stories（約47件）</h4>
+<ol>
+<li>作成者として、顔の横で図を描きたい。図の画面に移る手間をなくすため。</li>
+<li>作成者として、顔を左右に動かしたい。図との位置を調整するため。</li>
+<li>作成者として、既存の図を検索して置きたい。同じ図を描き直さないため。</li>
+</ol>
+<p class="more">…以下、約47件まで続く</p>
+<h4>Implementation Decisions（実装上の決定）</h4>
+<ul>
+<li>サムネイル・ダイアグラムは、既存のダイアグラムとは別のモデルにする</li>
+<li>コピー元のスナップショットを参照として記録する</li>
+<li>削除はすべて論理削除にする</li>
+<li>図の編集画面は共通コンポーネントにまとめる</li>
+</ul>
+<h4>Testing Decisions（テストの決定）</h4>
+<ul><li>外から見える動作だけをテストする。状態管理（reducer）の既存テストを手本にする</li></ul>
+<h4>Out of Scope（対象外）</h4>
+<ul><li>ピッチ機能との統合（Q17）、図以外の要素の追加（Q6）、全画面の論理削除（Q28）</li></ul>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="in">
+<h2>/to-tickets：仕様を9枚のチケットに切り分ける</h2>
+<p>1枚のチケットは、新しいサブエージェント1体が、1回のセッションで作り切れる大きさにする。各チケットには「どのチケットが終わるまで待つか」を書く。</p>
+
+<h3>切り方：横ではなく縦に切る</h3>
+<div class="vs">
+<div class="slice"><b>横に切る（使わない）</b><div class="layers"><span class="on">DB</span><span>API</span><span>画面</span></div>「DB だけ」「画面だけ」のように層ごとに分ける。全部そろうまで動作を確かめられない。</div>
+<div class="slice"><b>縦に切る（tracer bullet）</b><div class="layers"><span class="on">DB</span><span class="on">API</span><span class="on">画面</span></div>細くても DB から画面まで通す。1枚終わるごとに、動くものを確かめられる。</div>
+</div>
+<p class="note">tracer bullet：曳光弾。弾道が見える弾のように、最初から端から端まで通る細い実装を作る考え方。前準備のリファクタリングは最初に置く。動画でも1枚目は「共通の図エディタを抽出する」だった。</p>
+
+<h3>チケット1枚の中身</h3>
+<div class="two" style="margin-top:6px">
+<div class="card"><h4>#4 サムネイル画面に図のキャンバスを表示する</h4>
+<b>作るもの</b><br>サムネイル画面を開くと、顔写真の横に空のキャンバスが出て、線や図形を描ける。<br><br>
+<b>完了の条件</b>
+<ul><li>キャンバスに描いた内容が保存され、開き直すと残っている</li><li>既存のサムネイルは変化しない</li></ul>
+<b>待ち</b>：#1 共通エディタの抽出、#2 テーブルの追加
+<p class="tag" style="margin-top:8px">見本：再構成。実際の9件の題名は動画で一部しか映っていない</p></div>
+<div>
+<p>スキルは登録の前に、次の3点を人間に確認する。</p>
+<ol class="steps"><li>粒度は適切か（粗すぎ／細かすぎ）</li><li>「待ち」の関係は本当に必要か</li><li>まとめる・分けるべきチケットはないか</li></ol>
+<p>動画では、本人は依存関係を細かく確認せず「9つあれば十分。良さそう」と答えて承認した。</p>
+</div>
+</div>
+
+<h3>並行実装の進み方を試す</h3>
+<p>「待ち」がすべて終わったチケットだけが、すぐ着手できる（スキルでは frontier と呼ぶ）。ボタンを押すと、着手できるチケットをサブエージェントが同時に片付ける。</p>
+<div class="ctrl"><button id="step">サブエージェントを1巡させる</button><button id="reset" class="sec">最初に戻す</button><span class="status" id="st"></span></div>
+<div class="legend"><span><i style="background:var(--acc)"></i>今すぐ着手できる</span><span><i style="background:var(--blk)"></i>待ち</span><span><i style="background:var(--ok)"></i>完了</span></div>
+<div class="cols" id="board" style="margin-top:12px"></div>
+<p class="note">9件の題名と依存関係は説明用の見本である。動画で確かなのは「9件」「最初に3件へ同時に着手した」「1件目は共通エディタの抽出」の3点。</p>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>/compact：会話を捨てても困らない理由</h2>
+<p>決まったことはすべて Issue に移したので、会話の中身はもう要らない。要約に置き換えて作業領域を空け、エージェントが判断を誤りにくい状態で実装に入る。</p>
+<div class="ctx" aria-label="compact 前後のコンテキストの模式図">
+<div class="row"><b>compact 前</b><div class="bar"><span class="s1" style="width:38%">grill の質疑</span><span class="s2" style="width:20%">試作の往復</span><span class="s3" style="width:24%">コードの調査</span><span class="s4" style="width:8%">仕様</span><span class="free" style="width:10%">空き</span></div></div>
+<div class="row"><b>compact 後</b><div class="bar"><span class="s4" style="width:7%"></span><span class="s5" style="width:5%"></span><span class="free" style="width:88%">空き：実装の指揮に使える</span></div></div>
+</div>
+<p class="note">模式図であり、長さは実測値ではない。緑は要約、橙は Issue への参照を表す。</p>
+<div class="two">
+<div>
+<h3>なぜ安全か</h3>
+<ul>
+<li>情報は Issue と用語集・ADR に書き出し済みで、要約で消えても困らない。</li>
+<li>本人は、自動で行われる compact はまだ不安だと言う。重要な情報が抜け落ちることがあるからである。</li>
+<li>会話を文書に変えた直後なら安全で、費用もほとんどかからない。</li>
+</ul>
+<h3>なぜ必要か</h3>
+<p>コンテキストが大きいほど、エージェントの出力の質は下がる（dumb zone の考え方）。本人は約15万トークンを目安に挙げていた。</p>
+</div>
+<div>
+<h3>実際の入力の流れ（再構成）</h3>
+<pre class="term"><span class="c"># grill と試作が終わった後</span>
+<span class="u">&gt; /to-spec</span>
+  テストの境目について質問 → 回答
+  仕様 Issue を作成（ready-for-agent）
+<span class="u">&gt; /to-tickets</span> チケットもまとめて作って
+  9件の分け方を提示
+<span class="u">&gt;</span> はい、良さそうです
+  サブ Issue を9件作成
+<span class="u">&gt; /compact</span>
+  会話を要約（約1分）
+<span class="u">&gt; /implement-spec</span> &lt;仕様 Issue&gt;</pre>
+<p class="note">Claude Code では、スキル名は入力の先頭に置く必要がある。本人はこれを不便だと話していた。</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="in">
+<h2>実装中：エージェントの中で起きていること</h2>
+<p><code>/implement-spec</code> の手順（SKILL.md）を、役割ごとに並べた。人間はこの間、席を外している。</p>
+<div class="lanes">
+<div class="ln"><b>指揮役<br><span class="note">compact 後の本体</span></b><div class="chips"><span class="chip"><em>1</em>仕様とチケットを読み、依存関係をつかむ</span><span class="chip"><em>3</em>統合ブランチを作る</span><span class="chip"><em>6</em>着手できるチケットが増えたら、次の実装役を起動</span><span class="chip"><em>9</em>作業場所を片付ける</span></div></div>
+<div class="ln"><b>調査役<br><span class="note">任意</span></b><div class="chips"><span class="chip"><em>2</em>コードや資料を調べ、メモを共有フォルダに残す</span></div></div>
+<div class="ln"><b>実装役<br><span class="note">チケット1枚に1体</span></b><div class="chips"><span class="chip"><em>4</em>自分専用の作業場所（worktree）とブランチで作業</span><span class="chip"><em>4</em><code>tdd</code> スキルでテストを先に書いて実装</span><span class="chip"><em>4</em>終わる前に統合ブランチの最新を取り込む</span></div></div>
+<div class="ln"><b>マージ役</b><div class="chips"><span class="chip"><em>5</em>完了したチケットを統合ブランチに合流させる</span></div></div>
+<div class="ln"><b>レビュー</b><div class="chips"><span class="chip"><em>7</em>全チケット完了後に <code>code-review</code>。指摘は新しい実装役1体がまとめて直す</span><span class="chip"><em>8</em>PR の説明を書き直し、レビュー結果を載せて提出</span></div></div>
+</div>
+<h3>動画ではこうなった</h3>
+<ul>
+<li>最初に、着手できる3件へ同時に取りかかった。</li>
+<li>45分〜1時間後、約21,000行を追加する PR ができた。</li>
+<li>自動レビューで、重大な違反1件と範囲外の変更数件が見つかり、修正された。</li>
+<li>このあと人間が PR を7本に分けてレビューし（⑥）、retro（⑦）に進んだ。</li>
+</ul>
+<p>やりとりは「詳細を書き写す」のではなく「Issue やコミットの場所を指す」形で行う。サブエージェントは毎回まっさらなコンテキストで起動するため、15万トークンの目安を超えにくい。</p>
+</div>
+</section>
+
+<section class="band">
+<div class="in">
+<h2>出典</h2>
+<ul class="src">
+<li>動画：<a href="https://youtu.be/jVBlkOF8sHk">Watch me ship a 21,000-line feature with mattpocock/skills</a></li>
+<li>スキル：<a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/to-spec">to-spec</a> / <a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/to-tickets">to-tickets</a> / <a href="https://github.com/mattpocock/skills/tree/main/skills/engineering/implement-spec">implement-spec</a></li>
+<li>題材のアプリ：<a href="https://github.com/mattpocock/course-video-manager">mattpocock/course-video-manager</a></li>
+</ul>
+<p class="note">「見本」「再構成」と書いた部分は、動画とスキルの記述から作った例であり、実物の Issue ではない。</p>
+</div>
+</section>
+
+<script>
+{
+const T=[
+{id:1,t:"共通の図エディタを抽出する（前準備）",b:[]},
+{id:2,t:"サムネイル・ダイアグラムのテーブルを追加",b:[]},
+{id:3,t:"図とコンポーネントの検索を共通化",b:[]},
+{id:4,t:"サムネイル画面に図のキャンバスを表示",b:[1,2]},
+{id:5,t:"顔写真の配置・左右移動・拡大縮小",b:[4]},
+{id:6,t:"ポインターが重なると顔を半透明にする",b:[5]},
+{id:7,t:"既存の図を検索して挿入し、コピー元を記録",b:[3,4]},
+{id:8,t:"顔の移動を「元に戻す」の対象にする",b:[5]},
+{id:9,t:"合成画像の書き出しと YouTube プレビュー",b:[5,7]}];
+const lv={};
+const depth=t=>lv[t.id]??(lv[t.id]=t.b.length?1+Math.max(...t.b.map(i=>depth(T[i-1]))):0);
+T.forEach(depth);
+const names=["最初から着手できる","1段目の待ち","2段目の待ち","3段目の待ち"];
+let done=new Set(),round=0,agents=0;
+const board=document.getElementById("board"),st=document.getElementById("st"),btn=document.getElementById("step");
+const ready=t=>!done.has(t.id)&&t.b.every(i=>done.has(i));
+function render(){
+const cols=[0,1,2,3].map(l=>{
+const cards=T.filter(t=>lv[t.id]===l).map(t=>{
+const c=done.has(t.id)?"done":ready(t)?"ready":"";
+const dep=t.b.length?"待ち："+t.b.map(i=>"#"+i).join(" "):"待ちなし";
+return `<div class="tk ${c}"><span class="id">#${t.id}</span><span class="t2">${t.t}</span><span class="dep">${dep}</span></div>`}).join("");
+return `<div class="col"><h5>${names[l]}</h5>${cards}</div>`}).join("");
+board.innerHTML=cols;
+const r=T.filter(ready).length;
+st.textContent=done.size===T.length?`${round}巡で全9件が完了（延べ ${agents} 体のサブエージェント）`:`${round}巡目まで完了：今すぐ着手できるのは ${r} 件`;
+btn.disabled=done.size===T.length;
+}
+btn.addEventListener("click",()=>{const r=T.filter(ready);r.forEach(t=>done.add(t.id));agents+=r.length;round++;render()});
+document.getElementById("reset").addEventListener("click",()=>{done=new Set();round=0;agents=0;render()});
+render();
+}
+</script>
