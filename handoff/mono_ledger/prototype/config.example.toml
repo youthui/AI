@@ -1,0 +1,33 @@
+# config.toml にコピーして使う（config.toml は Git 管理外）
+
+[paths]
+data_dir = "data"              # DB・HTML・スクショ・ブラウザプロファイルの保存先
+
+[mf]
+cf_url = "https://moneyforward.com/cf"
+login_host = "id.moneyforward.com"   # ここへ飛ばされたらログイン切れと判定
+headless = true
+months_back = 1                # 当月に加えて何か月前まで取るか
+
+# MF の HTML 構造は未検証。初回取得後に実ページで確認して修正する
+[mf.selectors]
+row = "#cf-detail-table tbody tr.transaction_list"
+date = "td.date"
+content = "td.content"
+amount = "td.amount"
+institution = "td.note"
+category_large = "td.lctg"
+category_middle = "td.mctg"
+memo = "td.memo"
+id_input = "input[name='user_asset_act[id]']"
+target_input = "input[name='user_asset_act[is_target]']"
+prev_month_button = "button.fc-button-prev"
+month_total = ""               # 空なら月合計照合をスキップ
+
+[mail]
+enabled = false
+smtp_host = "smtp.gmail.com"
+smtp_port = 465
+user = "you@gmail.com"
+app_password_env = "MONO_LEDGER_MAIL_PASSWORD"   # パスワードは環境変数から読む
+to = "you@gmail.com"
